@@ -34,12 +34,19 @@ class ApplicationTest {
   void reset() {
     for (String t :
         List.of(
+            "attendance_entries",
+            "attendance_sessions",
+            "study_plan_sections",
+            "study_plans",
+            "academic_warnings",
+            "conduct_results",
             "scores",
             "enrollments",
             "sections",
             "students",
             "teachers",
             "classes",
+            "advisors",
             "majors",
             "departments",
             "subjects",
@@ -365,4 +372,124 @@ class ApplicationTest {
         uid, Map.of("oldPassword", "  Secret@2026  ", "newPassword", "Changed@2026Pass"));
     login("sv001", "Changed@2026Pass");
   }
+  @Test
+  void studentSubmitsPlanAndOnlyAssignedAdvisorCanReviewIt() throws Exception {
+    var student = login("sv001", "Student@2026Demo");
+    var advisor = login("cv001", "Advisor@2026Demo");
+    long term = id("semesters", "2026-HK1");
+    long classId = id("classes", "K18KTPM01");
+    long otherClass = db.insert("INSERT INTO classes(code,name,major_id) VALUES('OTHER','Lớp khác',?)",
+        id("majors", "KTPM"));
+
+    mvc.perform(get("/api/auth/me").session(advisor))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.role").value("ADVISOR"));
+    mvc.perform(get("/api/advising/classes").session(advisor))
+        .andExpect(status().isOk()).andExpect(jsonPath("$[0].id").value(classId));
+    mvc.perform(get("/api/advising/classes/" + otherClass).param("semesterId", "" + term).session(advisor))
+        .andExpect(status().isForbidden());
+    mvc.perform(post("/api/student-support/plans").param("semesterId", "" + term).session(student)
+            .with(csrf()).contentType("application/json").content("{\"note\":\"Kế hoạch học kỳ\"}"))
+        .andExpect(status().isOk());
+    long plan = Db.id(db.one("SELECT id FROM study_plans").get("id"));
+    mvc.perform(get("/api/advising/plans/" + plan).session(advisor))
+        .andExpect(status().isOk()).andExpect(jsonPath("$[0].code").value("JAVA-2601"));
+    mvc.perform(put("/api/advising/plans/" + plan).session(student).with(csrf())
+            .contentType("application/json").content("{\"status\":\"APPROVED\"}"))
+        .andExpect(status().isForbidden());
+    mvc.perform(put("/api/advising/plans/" + plan).session(advisor).with(csrf())
+            .contentType("application/json").content("{\"status\":\"APPROVED\"}"))
+        .andExpect(status().isOk());
+    mvc.perform(get("/api/student-support").param("semesterId", "" + term).session(student))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.plans[0].status").value("APPROVED"));
+  }
+
+  @Test
+  void studentSeesWarningsAndOnlyConfirmedConduct() throws Exception {
+    var student = login("sv001", "Student@2026Demo");
+    var advisor = login("cv001", "Advisor@2026Demo");
+    long term = id("semesters", "2025-HK2");
+    long studentId = id("students", "SV001");
+    db.exec("UPDATE scores SET points=1");
+    String path = "/api/advising/students/" + studentId;
+    mvc.perform(post(path + "/warnings").param("semesterId", "" + term).session(advisor).with(csrf())
+            .contentType("application/json").content("{\"threshold\":200,\"message\":\"Liên hệ cố vấn\"}"))
+        .andExpect(status().isOk());
+    mvc.perform(put(path + "/conduct").param("semesterId", "" + term).session(advisor).with(csrf())
+            .contentType("application/json").content("{\"score\":85,\"status\":\"DRAFT\"}"))
+        .andExpect(status().isOk());
+    mvc.perform(get("/api/student-support").param("semesterId", "" + term).session(student))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.conduct").isEmpty())
+        .andExpect(jsonPath("$.warnings[0].gpa").value(1));
+    mvc.perform(put(path + "/conduct").param("semesterId", "" + term).session(advisor).with(csrf())
+            .contentType("application/json").content("{\"score\":85,\"status\":\"CONFIRMED\"}"))
+        .andExpect(status().isOk());
+    mvc.perform(get("/api/student-support").param("semesterId", "" + term).session(student))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.conduct[0].score").value(85));
+  }
+
+  @Test
+  void teacherCreatesAndMarksAttendanceForTheirSection() throws Exception {
+    var teacher = login("gv001", "Teacher@2026Demo");
+    var advisor = login("cv001", "Advisor@2026Demo");
+    long section = id("sections", "JAVA-2601");
+    String path = "/api/attendance/sections/" + section;
+    mvc.perform(get(path).session(advisor)).andExpect(status().isForbidden());
+    mvc.perform(post(path).session(teacher).with(csrf()).contentType("application/json")
+            .content("{\"session_date\":\"2026-12-07\",\"slot\":1}"))
+        .andExpect(status().isOk());
+    long session = Db.id(db.one("SELECT id FROM attendance_sessions").get("id"));
+    long enrollment = Db.id(db.one("SELECT enrollment_id FROM attendance_entries").get("enrollment_id"));
+    mvc.perform(put("/api/attendance/sessions/" + session).session(teacher).with(csrf())
+            .contentType("application/json").content("[{\"enrollment_id\":" + enrollment + ",\"status\":\"PRESENT\"}]"))
+        .andExpect(status().isOk());
+    mvc.perform(get(path).session(teacher)).andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].present_count").value(1));
+    long otherTeacher = db.insert("INSERT INTO teachers(code,full_name,department_id) VALUES('OTHER','Giảng viên khác',?)",
+        id("departments", "CNTT"));
+    db.exec("UPDATE sections SET teacher_id=? WHERE id=?", otherTeacher, section);
+    mvc.perform(get("/api/attendance/sessions/" + session).session(teacher)).andExpect(status().isForbidden());
+  }
+
+  @Test
+  void adminSearchFiltersPublishedGpaAndKeepsExactThreshold() throws Exception {
+    var adminSession = login("admin", "Admin@2026Demo");
+    var studentSession = login("sv001", "Student@2026Demo");
+    long term = id("semesters", "2025-HK2");
+    long laterTerm = id("semesters", "2026-HK1");
+    long studentId = id("students", "SV001");
+    long classId = id("classes", "K18KTPM01");
+    long teacher = id("teachers", "GV001");
+    long extraSubject = db.insert("INSERT INTO subjects(code,name,credits) VALUES('EX2','Môn hai tín chỉ',2)");
+    long extraSection = db.insert(
+        "INSERT INTO sections(code,subject_id,semester_id,teacher_id,capacity,grade_locked)"
+            + " VALUES('EX2-1',?,?,?,?,TRUE)", extraSubject, term, teacher, 40);
+    long extra = db.insert("INSERT INTO enrollments(student_id,section_id) VALUES(?,?)", studentId, extraSection);
+    db.exec("INSERT INTO scores(enrollment_id,tx1,tx2,final_score,total,letter,points)"
+        + " VALUES(?,8,8,8,8,'B',3)", extra);
+    long repeatSection = db.insert(
+        "INSERT INTO sections(code,subject_id,semester_id,teacher_id,capacity,grade_locked)"
+            + " VALUES('EX2-2',?,?,?,?,TRUE)", extraSubject, laterTerm, teacher, 40);
+    long repeat = db.insert("INSERT INTO enrollments(student_id,section_id) VALUES(?,?)", studentId, repeatSection);
+    db.exec("INSERT INTO scores(enrollment_id,tx1,tx2,final_score,total,letter,points)"
+        + " VALUES(?,4,4,4,4,'D',1)", repeat);
+    String path = "/api/admin/transcripts";
+
+    mvc.perform(get(path).session(studentSession)).andExpect(status().isForbidden());
+    mvc.perform(get(path).session(adminSession)
+            .param("q", "nguyen van an").param("classId", "" + classId))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(1))
+        .andExpect(jsonPath("$.rows[0].gpa").value(3.60))
+        .andExpect(jsonPath("$.rows[0].earned_credits").value(5));
+    mvc.perform(get(path).session(adminSession)
+            .param("semesterId", "" + laterTerm).param("q", "sv001"))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.rows[0].gpa").value(1));
+    mvc.perform(get(path).session(adminSession)
+            .param("semesterId", "" + term).param("comparison", "gt").param("gpa", "3.60"))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(0));
+    mvc.perform(get(path).session(adminSession)
+            .param("semesterId", "" + term).param("comparison", "gte").param("gpa", "3.60"))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(1))
+        .andExpect(jsonPath("$.rows[0].code").value("SV001"));
+  }
+
 }

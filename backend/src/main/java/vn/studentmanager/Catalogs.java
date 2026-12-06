@@ -11,7 +11,7 @@ class Catalogs {
   final Accounts accounts;
   final Audit audit;
   static final Set<String> KINDS =
-      Set.of("departments", "majors", "classes", "students", "teachers", "subjects", "semesters");
+      Set.of("departments", "majors", "classes", "students", "teachers", "advisors", "subjects", "semesters");
 
   Catalogs(Db db, Accounts a, Audit audit) {
     this.db = db;
@@ -35,11 +35,16 @@ class Catalogs {
         id == null ? null : db.one("SELECT * FROM " + t + " WHERE id=? FOR UPDATE", id);
     Map<String, Object> v = new LinkedHashMap<>();
     v.put("code", Input.code(b));
-    boolean profile = kind.equals("students") || kind.equals("teachers");
+    boolean profile = Set.of("students", "teachers", "advisors").contains(kind);
     v.put(profile ? "full_name" : "name", Input.text(b, profile ? "full_name" : "name", 150, true));
     switch (kind) {
       case "majors" -> v.put("department_id", ref(b, "department_id", "departments"));
-      case "classes" -> v.put("major_id", ref(b, "major_id", "majors"));
+      case "classes" -> {
+        v.put("major_id", ref(b, "major_id", "majors"));
+        if (id == null || b.containsKey("advisor_id"))
+          v.put("advisor_id", b.get("advisor_id") == null || "".equals(b.get("advisor_id"))
+              ? null : ref(b, "advisor_id", "advisors"));
+      }
       case "subjects" -> {
         v.put("credits", Input.number(b, "credits", 1, 30));
         if (id != null
@@ -71,7 +76,10 @@ class Catalogs {
             "Ngày sinh không được ở tương lai.");
         v.put("birth_date", birth);
       }
-      case "teachers" -> v.put("department_id", ref(b, "department_id", "departments"));
+      case "teachers", "advisors" -> {
+        v.put("department_id", ref(b, "department_id", "departments"));
+        if (kind.equals("advisors")) v.put("degree", Input.text(b, "degree", 100, false));
+      }
     }
     if (profile) {
       v.put("email", Input.email(b));
@@ -87,7 +95,11 @@ class Catalogs {
             accounts.create(
                 username,
                 Input.password(b, "initialPassword"),
-                kind.equals("students") ? "STUDENT" : "TEACHER",
+                switch (kind) {
+                  case "students" -> "STUDENT";
+                  case "teachers" -> "TEACHER";
+                  default -> "ADVISOR";
+                },
                 true);
         v.put("user_id", uid);
       }

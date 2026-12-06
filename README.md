@@ -1,6 +1,15 @@
 # Xây dựng ứng dụng web quản lý sinh viên
 
-Ứng dụng hỗ trợ quản lý hồ sơ sinh viên, giảng viên, danh mục đào tạo, lớp học phần, đăng ký học phần và kết quả học tập. Hệ thống có ba vai trò: **Quản trị viên**, **Giảng viên** và **Sinh viên**, với quyền truy cập được kiểm tra tại backend.
+> Trên Windows, cài JDK 21 và Node.js 22, chạy `BUILD-LAI.cmd` để build mã nguồn,
+> sau đó chạy `CHAY-UNG-DUNG.cmd`.
+>
+> Trong **Bảng điểm sinh viên**, quản trị viên có thể tìm theo mã hoặc họ tên,
+> lọc lớp hành chính, chọn GPA tích lũy hoặc theo học kỳ, rồi áp dụng ngưỡng GPA.
+> Ứng dụng dùng các kết quả đã công bố để tính GPA. Nút **Quay lại danh sách**
+> giữ bộ lọc và trang đang xem.
+
+
+Ứng dụng hỗ trợ quản lý hồ sơ sinh viên, giảng viên, danh mục đào tạo, lớp học phần, đăng ký học phần và kết quả học tập. Hệ thống có bốn vai trò: **Quản trị viên**, **Giảng viên**, **Sinh viên** và **Cố vấn học tập**, với quyền truy cập được kiểm tra tại backend.
 
 Dự án phục vụ đề tài **“Xây dựng ứng dụng web quản lý sinh viên”**. Giao diện sử dụng logo HaUI và hình ảnh khuôn viên trường theo thiết kế của đề tài. Đây là sản phẩm đồ án, không phải cổng thông tin chính thức của Đại học Công nghiệp Hà Nội.
 
@@ -29,23 +38,25 @@ Backend cấu hình tương thích Java 17; khuyến nghị **JDK 21** khi phát
 - Xem trang tổng quan theo vai trò.
 - Bắt buộc đổi mật khẩu đối với tài khoản vừa được cấp hoặc đặt lại mật khẩu.
 
-Sinh viên và giảng viên chưa tự chỉnh sửa hồ sơ cá nhân; việc cập nhật hồ sơ do quản trị viên thực hiện.
+Sinh viên, giảng viên và cố vấn học tập chưa tự chỉnh sửa hồ sơ cá nhân; việc cập nhật hồ sơ do quản trị viên thực hiện.
 
 ### Quản trị viên
 
 - **Quản lý sinh viên:** thêm, sửa, xóa có kiểm tra ràng buộc; tìm kiếm; nhập danh sách CSV và xuất danh sách.
 - **Quản lý giảng viên:** quản lý hồ sơ, thông tin liên hệ và khoa công tác.
+- **Quản lý cố vấn học tập:** quản lý hồ sơ, học vị, tài khoản và phân công cố vấn tại danh mục lớp hành chính.
 - **Quản lý danh mục đào tạo:** khoa, ngành đào tạo, lớp hành chính, môn học và học kỳ.
 - **Quản lý lớp học phần:** mở, sửa, xóa lớp; phân công giảng viên; thiết lập sĩ số, lịch học, phòng học, trạng thái và trọng số điểm.
 - **Quản lý đăng ký học phần:** xem danh sách lớp; đăng ký bổ sung hoặc hủy đăng ký cho sinh viên khi đủ điều kiện.
 - **Quản lý điểm học tập:** nhập, sửa, chốt, công bố và mở lại bảng điểm; xuất bảng điểm lớp.
 - **Tra cứu kết quả học tập:** xem bảng điểm, GPA và tín chỉ của từng sinh viên.
-- **Quản lý tài khoản:** cấp tài khoản cho hồ sơ sinh viên, giảng viên; khóa, mở khóa, đặt lại mật khẩu và xóa tài khoản theo quyền cho phép.
+- **Quản lý tài khoản:** cấp tài khoản cho hồ sơ sinh viên, giảng viên, cố vấn học tập; khóa, mở khóa, đặt lại mật khẩu và xóa tài khoản theo quyền cho phép.
 - **Xem nhật ký thao tác:** tra cứu và xuất 500 bản ghi gần nhất.
 
 ### Giảng viên
 
 - Tra cứu các lớp học phần được phân công và danh sách sinh viên trong lớp.
+- Tạo buổi điểm danh theo ngày và tiết bắt đầu. Ghi, sửa trạng thái có mặt, vắng hoặc có phép cho sinh viên trong buổi.
 - Nhập, sửa điểm khi bảng điểm chưa chốt.
 - Chốt và công bố điểm khi lớp đáp ứng điều kiện.
 - Xuất bảng điểm của lớp phụ trách.
@@ -58,6 +69,15 @@ Giảng viên không được tạo lớp học phần, thay đổi đăng ký c
 - Đăng ký, hủy đăng ký học phần khi đáp ứng điều kiện.
 - Xem kết quả đã công bố, GPA học kỳ, GPA tích lũy và tín chỉ đạt.
 - Xuất bảng điểm cá nhân dưới dạng CSV.
+- Gửi kế hoạch theo danh sách học phần đã đăng ký, xem phản hồi của cố vấn và gửi lại khi được yêu cầu chỉnh sửa.
+- Xem cảnh báo học vụ đã gửi và điểm rèn luyện đã xác nhận tại mục **Hỗ trợ học tập**.
+
+### Cố vấn học tập
+
+- Xem lớp hành chính được phân công và danh sách sinh viên.
+- Lọc sinh viên có GPA học kỳ đã công bố dưới ngưỡng do cố vấn nhập, rồi gửi cảnh báo trong ứng dụng. Ngưỡng mặc định 2,00 là giá trị gợi ý cho đồ án.
+- Xem học phần trong kế hoạch sinh viên đã gửi, duyệt hoặc yêu cầu chỉnh sửa kèm lý do.
+- Nhập điểm rèn luyện từ 0 đến 100, lưu nháp hoặc xác nhận để sinh viên xem.
 
 ### Phạm vi biểu đồ use case tổng quan
 
@@ -67,7 +87,7 @@ Các nhóm chức năng trên là cơ sở xây dựng mục **2.2.1. Biểu đ�
 
 ## 3. Mô hình dữ liệu
 
-Phần mô hình hóa dữ liệu nghiệp vụ của báo cáo gồm **11 thực thể chính**:
+Mười một bảng nghiệp vụ của bản ban đầu:
 
 | Thực thể trong báo cáo | Bảng trong mã nguồn | Nội dung quản lý |
 |---|---|---|
@@ -94,7 +114,17 @@ Các quan hệ chính:
 
 **Phân biệt mô hình logic và triển khai:** báo cáo dùng các tên tiếng Việt như `maSinhVien`, `maLopHocPhan`; cơ sở dữ liệu hiện tại chủ yếu dùng khóa chính số `id`, mã nghiệp vụ `code` có ràng buộc duy nhất và khóa ngoại tham chiếu `id`. Bảng `scores` sử dụng `enrollment_id` vừa là khóa chính, vừa là khóa ngoại. Khi trình bày mô hình vật lý hoặc từ điển dữ liệu triển khai, cần đối chiếu các tệp migration trong `backend/src/main/resources/db/migration/`.
 
-Ngoài 11 bảng nghiệp vụ, ứng dụng có bảng **`audit_logs`** phục vụ lưu vết thao tác. Vì vậy, cơ sở dữ liệu thực tế có **12 bảng ứng dụng**; nhật ký vẫn là một chức năng của quản trị viên. Nếu biểu đồ trong báo cáo chỉ trình bày 11 thực thể nghiệp vụ, cần ghi rõ phạm vi đó và mô tả nhật ký là dữ liệu hỗ trợ kỹ thuật.
+Bản mở rộng giữ các bảng trên và bảng nhật ký `audit_logs`. Migration `V2__advising_and_attendance.sql` bổ sung **7 bảng**:
+
+| Bảng | Nội dung |
+|---|---|
+| `advisors` | Hồ sơ cố vấn. Cột `classes.advisor_id` xác định cố vấn phụ trách lớp. |
+| `study_plans`, `study_plan_sections` | Kế hoạch theo sinh viên và học kỳ cùng danh sách lớp học phần tại thời điểm gửi. |
+| `academic_warnings` | Cảnh báo đã gửi, kèm GPA, ngưỡng và nội dung. |
+| `conduct_results` | Điểm rèn luyện theo sinh viên và học kỳ, có trạng thái xác nhận. |
+| `attendance_sessions`, `attendance_entries` | Buổi điểm danh và trạng thái của từng đăng ký học phần trong buổi. |
+
+Flyway áp dụng migration mới khi khởi động trên cơ sở dữ liệu hiện có. Quản trị viên có thể phân công cố vấn cho lớp cũ sau khi nâng cấp.
 
 ## 4. Quy tắc nghiệp vụ chính
 
@@ -133,8 +163,9 @@ Script chạy ứng dụng bằng profile `demo`, sử dụng H2 lưu tại `bac
 | Quản trị viên | `admin` | `Admin@2026Demo` |
 | Giảng viên | `gv001` | `Teacher@2026Demo` |
 | Sinh viên | `sv001` | `Student@2026Demo` |
+| Cố vấn học tập | `cv001` | `Advisor@2026Demo` |
 
-Các tài khoản trên được tạo khi chức năng nạp dữ liệu mẫu bật và bảng tài khoản đang trống. Chúng không thay thế mật khẩu đã đổi và không phải thông tin đăng nhập của bản triển khai thực tế. Profile `render` tắt dữ liệu mẫu.
+Các tài khoản trên được tạo khi chức năng nạp dữ liệu mẫu bật và bảng tài khoản đang trống. Chúng không thay thế mật khẩu đã đổi và không phải thông tin đăng nhập của bản triển khai thực tế. Profile `render` tắt dữ liệu mẫu. Với cơ sở dữ liệu demo cũ đã có tài khoản, vào **Quản lý cố vấn học tập** để tạo hồ sơ và vào **Danh mục đào tạo → Lớp hành chính** để phân công.
 
 ### Sau khi sửa mã nguồn
 
@@ -227,7 +258,7 @@ Chạy kiểm thử và đóng gói backend, tại thư mục `backend`:
 
 - Lịch học được lưu dạng mô tả, chưa tự kiểm tra trùng lịch, phòng hoặc giảng viên.
 - Chưa quản lý môn tiên quyết, chương trình đào tạo theo khóa và hạn mức tín chỉ.
-- Chưa có điểm danh, học phí, thanh toán, phúc khảo hoặc xét tốt nghiệp tự động.
+- Chưa có học phí, thanh toán, phúc khảo hoặc xét tốt nghiệp tự động.
 - Chưa có đặt lại mật khẩu qua email; người dùng liên hệ quản trị viên.
 - Nhập danh sách sinh viên bằng CSV, chưa đọc trực tiếp file XLSX.
 - Chưa có phân hệ báo cáo độc lập; số liệu được xem tại Tổng quan, bảng điểm và các bảng quản lý.

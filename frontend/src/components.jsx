@@ -375,6 +375,7 @@ export function DataTable({
         </div>
         {filters}
         <button
+          type="button"
           className="secondary"
           onClick={() => exportCsv(exportName, columns, filtered)}
         >
@@ -389,6 +390,7 @@ export function DataTable({
               {columns.map((c) => (
                 <th key={c.key}>
                   <button
+                    type="button"
                     className="sort"
                     onClick={() =>
                       setSort({
@@ -453,6 +455,7 @@ export function DataTable({
             ))}
           </select>
           <button
+          type="button"
             className="secondary"
             disabled={current <= 1}
             onClick={() => setPage(current - 1)}
@@ -463,6 +466,7 @@ export function DataTable({
             {current} / {pages}
           </span>
           <button
+          type="button"
             className="secondary"
             disabled={current >= pages}
             onClick={() => setPage(current + 1)}

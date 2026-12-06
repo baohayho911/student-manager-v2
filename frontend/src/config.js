@@ -1,5 +1,13 @@
 export const labels = {
   ADMIN: "Quản trị viên",
+  ADVISOR: "Cố vấn học tập",
+  PENDING: "Chờ duyệt",
+  APPROVED: "Đã duyệt",
+  REJECTED: "Yêu cầu chỉnh sửa",
+  PRESENT: "Có mặt",
+  ABSENT: "Vắng",
+  EXCUSED: "Có phép",
+  UNMARKED: "Chưa điểm danh",
   TEACHER: "Giảng viên",
   STUDENT: "Sinh viên",
   STUDYING: "Đang học",
@@ -73,6 +81,17 @@ export const catalogs = {
     ],
     columns: ["code", "full_name", "department_id", "email", "phone"],
   },
+  advisors: {
+    title: "Quản lý cố vấn học tập",
+    single: "cố vấn học tập",
+    description: "Hồ sơ, học vị và khoa công tác. Phân công cố vấn tại danh mục lớp hành chính.",
+    fields: [
+      code, full, email, phone,
+      f("degree", "Học vị", { required: false, maxLength: 100 }),
+      select("department_id", "Khoa", "departments"),
+    ],
+    columns: ["code", "full_name", "department_id", "degree", "email", "phone"],
+  },
   departments: {
     title: "Khoa",
     single: "khoa",
@@ -91,8 +110,11 @@ export const catalogs = {
     title: "Lớp hành chính",
     single: "lớp hành chính",
     description: "Lớp sinh hoạt của sinh viên theo ngành.",
-    fields: [code, name, select("major_id", "Ngành", "majors")],
-    columns: ["code", "name", "major_id"],
+    fields: [
+      code, name, select("major_id", "Ngành", "majors"),
+      f("advisor_id", "Cố vấn phụ trách", { source: "advisors", required: false }),
+    ],
+    columns: ["code", "name", "major_id", "advisor_id"],
   },
   subjects: {
     title: "Môn học",
