@@ -29,7 +29,22 @@ GET `/auth/csrf` lấy token và tên header. POST `/auth/login` dùng form-urle
 | `/transcript` | GET | STUDENT của mình; ADMIN thêm ?studentId=... |
 | `/dashboard` | GET | Theo vai trò; tùy chọn ?semesterId=... |
 
-kind: departments, majors, classes, students, teachers, subjects, semesters.
+| API hỗ trợ học tập | Phương thức | Quyền |
+|---|---|---|
+| `/advising/terms`, `/advising/classes` | GET | ADVISOR |
+| `/advising/classes/{id}?semesterId=...` | GET | Cố vấn của lớp |
+| `/advising/plans/{id}` | GET, PUT | Cố vấn của sinh viên |
+| `/advising/students/{id}/warnings?semesterId=...` | POST | Cố vấn của sinh viên |
+| `/advising/students/{id}/conduct?semesterId=...` | PUT | Cố vấn của sinh viên |
+| `/student-support/terms`, `/student-support?semesterId=...` | GET | STUDENT |
+| `/student-support/plans?semesterId=...` | POST | STUDENT gửi kế hoạch của mình |
+| `/student-support/plans/{id}` | GET | Chủ kế hoạch |
+| `/attendance/sections/{id}` | GET, POST | Giảng viên phụ trách lớp học phần |
+| `/attendance/sessions/{id}` | GET, PUT | Giảng viên phụ trách lớp học phần |
+
+Ngưỡng cảnh báo dùng số nguyên phần trăm của thang điểm 4, ví dụ `200` tương ứng GPA 2,00. Trạng thái điểm danh gửi lên là `PRESENT`, `ABSENT` hoặc `EXCUSED`.
+
+Các danh mục gồm departments, majors, classes, students, teachers, advisors, subjects và semesters.
 
 Các tên trường theo snake_case trong migration và frontend/config.js. Lỗi trả JSON `message`, mã 400 dữ liệu sai, 401 hết/chưa có phiên, 403 thiếu quyền/CSRF/đổi mật khẩu bắt buộc, 404 không tìm thấy, 409 liên kết/trùng dữ liệu.
 
@@ -40,6 +55,8 @@ Các tên trường theo snake_case trong migration và frontend/config.js. Lỗ
 - Catalogs.java: danh mục/hồ sơ/CSV và quy tắc xóa.
 - Accounts.java: mật khẩu, cấp/khóa/xóa tài khoản.
 - Academic.java: lớp học phần, đăng ký, điểm, chốt điểm, bảng điểm/GPA.
+- StudentSupport.java và StudentSupportApi.java: lớp cố vấn, kế hoạch, cảnh báo và rèn luyện.
+- Attendance.java: buổi học và điểm danh theo lớp phụ trách.
 - Db.java: thao tác SQL tham số với JdbcTemplate.
 - Input.java: kiểm tra dữ liệu đầu vào; không ghép dữ liệu người dùng vào SQL.
 - Audit.java: ghi nhật ký trong giao dịch nghiệp vụ.

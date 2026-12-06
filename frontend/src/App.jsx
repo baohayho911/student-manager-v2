@@ -17,39 +17,10 @@ import {
   Modal,
 } from "./components";
 
-function useData(path, revision = 0) {
-  const [data, setData] = useState(null),
-    [error, setError] = useState(""),
-    [loading, setLoading] = useState(true);
-  useEffect(() => {
-    let active = true;
-    setLoading(true);
-    setError("");
-    api(path)
-      .then((d) => {
-        if (active) setData(d);
-      })
-      .catch((e) => {
-        if (active) setError(e.message);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [path, revision]);
-  return { data, error, loading };
-}
-function State({ error, loading }) {
-  return error ? (
-    <div className="alert error" role="alert">
-      {error}
-    </div>
-  ) : loading ? (
-    <div className="loading">Đang tải dữ liệu…</div>
-  ) : null;
-}
+import { useData, State } from "./data";
+import TranscriptLookup from "./TranscriptLookup";
+import { Advising, StudentSupport, AttendancePage } from "./StudentSupport";
+
 const small = (label, onClick, danger = false, disabled = false) => (
   <button
     className={"small " + (danger ? "outline-danger" : "secondary")}
@@ -117,7 +88,7 @@ function Login({ onLogin }) {
           <input id="login-username" autoComplete="username" autoCapitalize="none"
             spellCheck={false} required value={username}
             onChange={(e) => setUsername(e.target.value)}
-            title="Mã sinh viên, mã giảng viên hoặc tài khoản quản trị viên" />
+            title="Mã sinh viên, giảng viên, cố vấn hoặc tài khoản quản trị viên" />
           <label htmlFor="login-password">Mật khẩu</label>
           <div className="login-password">
             <input id="login-password" type={showPassword ? "text" : "password"}
@@ -151,7 +122,7 @@ function Catalog({ kind, lookups, refresh, notice }) {
     [confirm, setConfirm] = useState(null),
     [importing, setImporting] = useState(false),
     [filter, setFilter] = useState("");
-  const profile = kind === "students" || kind === "teachers";
+  const profile = ["students", "teachers", "advisors"].includes(kind);
   const cols = [
     ...(kind === "classes" ? [{ key: "id", label: "ID" }] : []),
     ...config.columns.map((k) => {
@@ -159,10 +130,11 @@ function Catalog({ kind, lookups, refresh, notice }) {
       return {
         key: k,
         label: f.label,
-        value: (r) =>
-          f.source
-            ? (lookups[f.source] || []).find((x) => x.id === r[k])?.name || "—"
-            : labels[r[k]] || r[k],
+        value: (r) => {
+          if (!f.source) return labels[r[k]] || r[k];
+          const linked = (lookups[f.source] || []).find((x) => x.id === r[k]);
+          return linked?.name || linked?.full_name || "—";
+        },
         render: k === "status" ? (r) => <Badge value={r.status} /> : undefined,
       };
     }),
@@ -421,7 +393,7 @@ function ImportStudents({ onClose, refresh, notice }) {
   );
 }
 
-function Sections({ user, lookups, revision, refresh, notice, onRoster }) {
+function Sections({ user, lookups, revision, refresh, notice, onRoster, onAttendance }) {
   const { data, error, loading } = useData("/sections", revision);
   const [editor, setEditor] = useState(null),
     [confirm, setConfirm] = useState(null),
@@ -479,6 +451,7 @@ function Sections({ user, lookups, revision, refresh, notice, onRoster }) {
           actions={(r) => (
             <>
               {!student && small("Danh sách / Điểm", () => onRoster(r))}
+              {user.role === "TEACHER" && small("Điểm danh", () => onAttendance(r))}
               {admin && small("Sửa", () => setEditor(r))}
               {admin &&
                 small(
@@ -739,44 +712,40 @@ function Roster({ user, section, lookups, revision, refresh, notice, onBack }) {
 }
 
 function Transcript({ user, lookups, revision, refresh, notice }) {
-  const [student, setStudent] = useState("");
+  const [selected, setSelected] = useState(null);
   const admin = user.role === "ADMIN";
-  if (admin && !student)
-    return (
-      <>
-        <PageTitle
-          title="Bảng điểm sinh viên"
-          description="Chọn sinh viên để xem kết quả đã công bố."
-        />
-        <select
-          className="wide-select"
-          aria-label="Chọn sinh viên"
-          value={student}
-          onChange={(e) => setStudent(e.target.value)}
-        >
-          <option value="">Chọn sinh viên</option>
-          {lookups.students?.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.code} · {s.full_name}
-            </option>
-          ))}
-        </select>
-      </>
-    );
   return (
-    <TranscriptBody
-      key={student || "me"}
-      student={admin ? student : null}
-      onChange={() => setStudent("")}
-      admin={admin}
-      revision={revision}
-      refresh={refresh}
-      notice={notice}
-    />
+    <>
+      {admin && (
+        <div hidden={selected !== null}>
+          <TranscriptLookup
+            lookups={lookups}
+            revision={revision}
+            onView={(row, term) => setSelected({ row, term })}
+          />
+        </div>
+      )}
+      {(!admin || selected) && (
+        <TranscriptBody
+          key={selected?.row.id || "me"}
+          student={selected?.row.id}
+          studentName={selected?.row.full_name}
+          initialTerm={selected?.term}
+          onChange={() => setSelected(null)}
+          admin={admin}
+          revision={revision}
+          refresh={refresh}
+          notice={notice}
+        />
+      )}
+    </>
   );
 }
 function TranscriptBody({
   student,
+  studentName,
+  initialTerm = "",
+  initialTermName,
   onChange,
   admin,
   revision,
@@ -787,11 +756,14 @@ function TranscriptBody({
     "/transcript" + (student ? "?studentId=" + student : ""),
     revision,
   );
-  const [term, setTerm] = useState(""),
+  const [term, setTerm] = useState(initialTerm),
     [cancel, setCancel] = useState(null);
   const terms = [
     ...new Map(
-      (data?.rows || []).map((r) => [r.semester_id, r.semester_name]),
+      [
+        ...(initialTerm && initialTermName ? [[initialTerm, initialTermName]] : []),
+        ...(data?.rows || []).map((r) => [String(r.semester_id), r.semester_name]),
+      ],
     ).entries(),
   ];
   const summary = term
@@ -801,11 +773,11 @@ function TranscriptBody({
     <>
       {admin && (
         <button className="back-button" onClick={onChange}>
-          ← Chọn sinh viên khác
+          ← Quay lại danh sách
         </button>
       )}
       <PageTitle
-        title="Kết quả học tập"
+        title={studentName ? "Bảng điểm · " + studentName : "Kết quả học tập"}
         description="Chỉ tính điểm đã chốt. GPA tích lũy chọn lần có tổng kết cao nhất của mỗi môn."
       />
       <State error={error} loading={loading} />
@@ -907,7 +879,7 @@ function AccountsPage({ lookups, revision, refresh, notice }) {
     [confirm, setConfirm] = useState(null),
     [role, setRole] = useState("STUDENT"),
     [creating, setCreating] = useState(false);
-  const table = role === "STUDENT" ? "students" : "teachers";
+  const table = { STUDENT: "students", TEACHER: "teachers", ADVISOR: "advisors" }[role];
   return (
     <>
       <PageTitle
@@ -1028,6 +1000,7 @@ function AccountsPage({ lookups, revision, refresh, notice }) {
             <select value={role} onChange={(e) => setRole(e.target.value)}>
               <option value="STUDENT">Sinh viên</option>
               <option value="TEACHER">Giảng viên</option>
+              <option value="ADVISOR">Cố vấn học tập</option>
             </select>
           </label>
           <button
@@ -1284,6 +1257,7 @@ function Profile({ user, onChangePassword }) {
             ["Mã hồ sơ", p?.code],
             ["Email", p?.email],
             ["Điện thoại", p?.phone],
+            ["Học vị", p?.degree],
             ["Ngày sinh", p?.birth_date],
             ["Trạng thái học tập", labels[p?.status]],
           ]
@@ -1333,6 +1307,7 @@ function AuditPage({ revision }) {
 }
 
 export default function App() {
+  const [attendance, setAttendance] = useState(null);
   const [user, setUser] = useState(null),
     [checking, setChecking] = useState(true),
     [nav, setNav] = useState("dashboard"),
@@ -1385,6 +1360,7 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [message]);
   function navigate(n) {
+    setAttendance(null);
     setNav(n);
     setRoster(null);
     setMenu(false);
@@ -1398,27 +1374,30 @@ export default function App() {
           setUser(u);
           setNav("dashboard");
           setRoster(null);
+          setAttendance(null);
           setMessage("");
         }}
       />
     );
   const admin = user.role === "ADMIN",
-    teacher = user.role === "TEACHER";
+    teacher = user.role === "TEACHER",
+    advisor = user.role === "ADVISOR";
   const items = [
-    ["dashboard", "Tổng quan", "grid"],
+    advisor ? ["dashboard", "Lớp hành chính phụ trách", "users"] : ["dashboard", "Tổng quan", "grid"],
     ...(admin
       ? [
           ["students", "Quản lý sinh viên", "users"],
           ["teachers", "Quản lý giảng viên", "users"],
+          ["advisors", "Quản lý cố vấn học tập", "users"],
           ["catalog", "Danh mục đào tạo", "book"],
         ]
       : []),
-    [
+    ...(!advisor ? [[
       "sections",
       teacher ? "Lớp phụ trách" : admin ? "Lớp học phần" : "Đăng ký học phần",
       "book",
-    ],
-    ...(!teacher
+    ]] : []),
+    ...(!teacher && !advisor
       ? [
           [
             "transcript",
@@ -1433,6 +1412,7 @@ export default function App() {
           ["audit", "Nhật ký thao tác", "clock"],
         ]
       : []),
+    ...(user.role === "STUDENT" ? [["support", "Hỗ trợ học tập", "book"]] : []),
     ["profile", "Tài khoản của tôi", "users"],
   ];
   const shared = { user, lookups, revision, refresh, notice: setMessage };
@@ -1532,22 +1512,26 @@ export default function App() {
             </div>
           )}
           {!forced &&
-            (roster ? (
+            (attendance ? (
+              <AttendancePage key={attendance.id} section={attendance} onBack={() => setAttendance(null)} {...shared} />
+            ) : roster ? (
               <Roster
                 {...shared}
                 section={roster}
                 onBack={() => setRoster(null)}
               />
             ) : nav === "dashboard" ? (
-              <Dashboard {...shared} onNavigate={navigate} />
-            ) : ["students", "teachers"].includes(nav) ? (
+              advisor ? <Advising {...shared} /> : <Dashboard {...shared} onNavigate={navigate} />
+            ) : ["students", "teachers", "advisors"].includes(nav) ? (
               <Catalog key={nav} kind={nav} {...shared} />
             ) : nav === "catalog" ? (
               <CatalogTabs {...shared} />
             ) : nav === "sections" ? (
-              <Sections {...shared} onRoster={setRoster} />
+              <Sections {...shared} onRoster={setRoster} onAttendance={setAttendance} />
             ) : nav === "transcript" ? (
               <Transcript {...shared} />
+            ) : nav === "support" ? (
+              <StudentSupport {...shared} />
             ) : nav === "accounts" ? (
               <AccountsPage {...shared} />
             ) : nav === "audit" ? (

@@ -35,6 +35,7 @@ class Academic {
   }
 
   List<Map<String, Object>> sections(LoginUser u) {
+    if (u.role().equals("ADVISOR")) return List.of();
     String sql =
         "SELECT c.*,s.name AS subject_name,s.credits,t.full_name AS teacher_name,m.name AS"
             + " semester_name,(SELECT COUNT(*) FROM enrollments e WHERE e.section_id=c.id AND"

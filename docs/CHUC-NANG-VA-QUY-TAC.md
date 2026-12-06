@@ -7,8 +7,9 @@
 | Vai trò | Quyền |
 |---|---|
 | ADMIN | Danh mục, hồ sơ, lớp học phần, đăng ký thay sinh viên, điểm, chốt/mở điểm, tài khoản, nhật ký |
-| TEACHER | Chỉ lớp được phân công; xem danh sách, nhập/sửa điểm khi chưa chốt, chốt điểm khi đủ điều kiện |
-| STUDENT | Xem hồ sơ mình; tra cứu lớp mở, đăng ký/hủy; xem điểm đã công bố của mình |
+| TEACHER | Chỉ lớp học phần được phân công; xem danh sách, nhập/sửa/chốt điểm và điểm danh |
+| STUDENT | Xem hồ sơ, đăng ký/hủy, xem điểm, gửi kế hoạch và xem cảnh báo hoặc điểm rèn luyện đã xác nhận của mình |
+| ADVISOR | Xem lớp hành chính phụ trách, gửi cảnh báo, duyệt kế hoạch và xét điểm rèn luyện |
 
 Quyền được kiểm tra ở backend. Giấu nút ở giao diện không phải cơ chế bảo vệ duy nhất. Có phiên cookie HttpOnly, SameSite=Lax và CSRF cho thao tác thay đổi dữ liệu. Mật khẩu băm BCrypt. Mật khẩu mới ít nhất 12 ký tự và tối đa 72 byte UTF-8.
 
@@ -17,7 +18,11 @@ Quyền được kiểm tra ở backend. Giấu nút ở giao diện không ph�
 - Khoa, ngành, lớp hành chính, môn học/tín chỉ, học kỳ: thêm/sửa/xóa có kiểm tra liên kết.
 - Sinh viên: thông tin liên hệ, ngày sinh, giới tính, lớp và trạng thái đang học/bảo lưu/thôi học/tốt nghiệp.
 - Giảng viên: thông tin liên hệ, khoa và liên kết tài khoản.
-- Tạo sinh viên/giảng viên đồng thời tạo tài khoản trong một giao dịch; lỗi thì hoàn tác.
+- Tạo hồ sơ sinh viên, giảng viên hoặc cố vấn đồng thời cấp tài khoản trong một giao dịch.
+- Phân công cố vấn tại danh mục lớp hành chính. Cố vấn chỉ có quyền với lớp và sinh viên đang được phân công.
+- Kế hoạch lấy các lớp học phần đã đăng ký tại lúc gửi. Mỗi sinh viên có một kế hoạch mỗi học kỳ và có thể gửi lại sau khi cố vấn yêu cầu chỉnh sửa.
+- Cảnh báo được gửi trong hệ thống khi GPA đã công bố thấp hơn ngưỡng đã nhập. Điểm rèn luyện dùng thang 100 và hiện sau khi cố vấn xác nhận.
+- Điểm danh theo ngày và tiết bắt đầu trong học kỳ. Danh sách lấy từ sinh viên đang đăng ký khi tạo buổi học.
 - Tên đăng nhập lấy từ mã hồ sơ chuyển chữ thường. Sửa mã hồ sơ sau này không tự đổi tên đăng nhập đã cấp.
 - Quản lý tài khoản: cấp lại cho hồ sơ chưa có tài khoản, reset mật khẩu, khóa/mở khóa, xóa riêng tài khoản.
 - Khóa/xóa/reset/đổi mật khẩu làm phiên cũ mất quyền ở yêu cầu API kế tiếp; không giả định rằng đóng giao diện trên máy người dùng có thể xóa dữ liệu họ đã xem.
@@ -69,7 +74,7 @@ GPA = tổng (điểm hệ 4 × tín chỉ) / tổng tín chỉ được tính; 
 - Lịch học là văn bản, chưa kiểm tra trùng tiết/phòng/giảng viên.
 - Chưa có môn tiên quyết, khung chương trình theo khóa, hạn mức tín chỉ hoặc đợt đăng ký tự động theo ngày.
 - Chưa xử lý điểm liệt, vắng thi, miễn học, học phần không tính GPA và quy tắc riêng từng trường.
-- Chưa có tài liệu học phần, học phí, thanh toán, điểm danh, thông báo email, phúc khảo hoặc xét tốt nghiệp tự động.
+- Chưa có tài liệu học phần, học phí, thanh toán, thông báo email, phúc khảo hoặc xét tốt nghiệp tự động.
 - Chưa có quên mật khẩu qua email; người dùng liên hệ ADMIN.
 - CSV tương thích Excel; không đọc trực tiếp XLSX.
 - Các bảng tải dữ liệu để tìm kiếm/phân trang ở client; phù hợp dữ liệu đồ án, chưa tối ưu cho hàng trăm nghìn hồ sơ.

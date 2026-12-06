@@ -36,6 +36,11 @@ class DemoData implements ApplicationRunner {
             "INSERT INTO classes(code,name,major_id) VALUES('K18KTPM01','K18 Kỹ thuật phần mềm"
                 + " 01',?)",
             major);
+    long advisorUser = accounts.create("cv001", "Advisor@2026Demo", "ADVISOR", false);
+    long advisor = db.insert(
+        "INSERT INTO advisors(code,full_name,degree,department_id,user_id)"
+            + " VALUES('CV001','Phạm Thu Hà','Thạc sĩ',?,?)", dept, advisorUser);
+    db.exec("UPDATE classes SET advisor_id=? WHERE id=?", advisor, cls);
     long tid =
         db.insert(
             "INSERT INTO teachers(code,full_name,email,phone,department_id,user_id)"
@@ -106,6 +111,6 @@ class DemoData implements ApplicationRunner {
         e);
     db.exec(
         "INSERT INTO audit_logs(actor,action,detail) VALUES('SYSTEM','DEMO_DATA','Khởi tạo dữ liệu"
-            + " minh họa cho ba vai trò')");
+            + " minh họa cho bốn vai trò')");
   }
 }

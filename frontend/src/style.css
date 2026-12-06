@@ -1217,3 +1217,8 @@ img.brand-mark {
   border-radius: 8px;
   background: transparent;
 }
+
+.table-toolbar .gpa-limit {
+  width: 110px;
+  font-size: 14px;
+}

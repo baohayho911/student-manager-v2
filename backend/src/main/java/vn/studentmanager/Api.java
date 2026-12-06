@@ -12,12 +12,14 @@ class Api {
   final Catalogs catalogs;
   final Academic academic;
   final Accounts accounts;
+  final TranscriptSearch transcriptSearch;
 
-  Api(Db db, Catalogs c, Academic a, Accounts ac) {
+  Api(Db db, Catalogs c, Academic a, Accounts ac, TranscriptSearch transcriptSearch) {
     this.db = db;
     catalogs = c;
     academic = a;
     accounts = ac;
+    this.transcriptSearch = transcriptSearch;
   }
 
   @GetMapping("/auth/csrf")
@@ -31,7 +33,12 @@ class Api {
         new LinkedHashMap<>(
             db.one("SELECT id,username,role,must_change FROM users WHERE id=?", u.id()));
     if (!u.role().equals("ADMIN")) {
-      String table = u.role().equals("STUDENT") ? "students" : "teachers";
+      String table = switch (u.role()) {
+        case "STUDENT" -> "students";
+        case "TEACHER" -> "teachers";
+        case "ADVISOR" -> "advisors";
+        default -> throw new Problem(403, "Vai trò không hợp lệ.");
+      };
       m.put("profile", db.one("SELECT * FROM " + table + " WHERE user_id=?", u.id()));
     }
     return m;
@@ -152,6 +159,11 @@ class Api {
       @RequestBody Map<String, Object> b) {
     Problem.require(b.get("locked") instanceof Boolean, "Trạng thái chốt không hợp lệ.");
     academic.lock(u, id, (Boolean) b.get("locked"), Input.text(b, "reason", 300, false));
+  }
+
+  @GetMapping("/admin/transcripts")
+  Object transcripts(@ModelAttribute TranscriptSearch.Criteria criteria) {
+    return transcriptSearch.find(criteria);
   }
 
   @GetMapping("/transcript")
