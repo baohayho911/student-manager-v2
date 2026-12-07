@@ -1,5 +1,6 @@
 package vn.studentmanager;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -12,6 +13,9 @@ class DemoData implements ApplicationRunner {
   final Db db;
   final Accounts accounts;
 
+  @Value("${app.seed.extended:false}")
+  private boolean extended;
+
   DemoData(Db d, Accounts a) {
     db = d;
     accounts = a;
@@ -21,6 +25,10 @@ class DemoData implements ApplicationRunner {
   @Transactional
   public void run(ApplicationArguments args) {
     if (db.count("SELECT COUNT(*) FROM users") > 0) return;
+    if (extended) {
+      new ExtendedDemoData(db, accounts).seed();
+      return;
+    }
     long admin = accounts.create("admin", "Admin@2026Demo", "ADMIN", false);
     long teacher = accounts.create("gv001", "Teacher@2026Demo", "TEACHER", false);
     long student = accounts.create("sv001", "Student@2026Demo", "STUDENT", false);

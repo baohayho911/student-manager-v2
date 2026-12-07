@@ -50,6 +50,7 @@ Sinh viên, giảng viên và cố vấn học tập chưa tự chỉnh sửa h�
 - **Quản lý đăng ký học phần:** xem danh sách lớp; đăng ký bổ sung hoặc hủy đăng ký cho sinh viên khi đủ điều kiện.
 - **Quản lý điểm học tập:** nhập, sửa, chốt, công bố và mở lại bảng điểm; xuất bảng điểm lớp.
 - **Tra cứu kết quả học tập:** xem bảng điểm, GPA và tín chỉ của từng sinh viên.
+- **Thống kê:** tổng hợp số lượng sinh viên, điểm chữ, tỷ lệ đạt học phần, phân bố GPA học kỳ và tích lũy, cảnh báo học vụ và điểm rèn luyện đã xác nhận.
 - **Quản lý tài khoản:** cấp tài khoản cho hồ sơ sinh viên, giảng viên, cố vấn học tập; khóa, mở khóa, đặt lại mật khẩu và xóa tài khoản theo quyền cho phép.
 - **Xem nhật ký thao tác:** tra cứu và xuất 500 bản ghi gần nhất.
 
@@ -74,7 +75,7 @@ Giảng viên không được tạo lớp học phần, thay đổi đăng ký c
 
 ### Cố vấn học tập
 
-- Xem lớp hành chính được phân công và danh sách sinh viên.
+- Tra cứu danh sách lớp hành chính được phân công theo mã, tên lớp hoặc ngành. Chọn **Xem lớp** để mở danh sách sinh viên, cảnh báo học vụ, kế hoạch học tập và điểm rèn luyện của lớp theo học kỳ.
 - Lọc sinh viên có GPA học kỳ đã công bố dưới ngưỡng do cố vấn nhập, rồi gửi cảnh báo trong ứng dụng. Ngưỡng mặc định 2,00 là giá trị gợi ý cho đồ án.
 - Xem học phần trong kế hoạch sinh viên đã gửi, duyệt hoặc yêu cầu chỉnh sửa kèm lý do.
 - Nhập điểm rèn luyện từ 0 đến 100, lưu nháp hoặc xác nhận để sinh viên xem.
@@ -83,7 +84,7 @@ Giảng viên không được tạo lớp học phần, thay đổi đăng ký c
 
 Các nhóm chức năng trên là cơ sở xây dựng mục **2.2.1. Biểu đồ use case tổng quan** của báo cáo. Thao tác thêm, sửa, xóa, tìm kiếm, lọc và nhập/xuất CSV được mô tả trong chức năng tương ứng, không bắt buộc tách thành use case riêng ở mức tổng quan.
 
-Ứng dụng có thống kê trên trang **Tổng quan** và xuất CSV tại các bảng dữ liệu; chưa có phân hệ **Thống kê và báo cáo** độc lập. Use case **Quản lý điểm học tập** thuộc cả quản trị viên và giảng viên, với phạm vi quyền khác nhau.
+Quản trị viên có thể mở mục **Thống kê** từ menu và lọc theo khoa của sinh viên, ngành hoặc lớp hành chính. Tỷ lệ đạt và trượt tính trên lượt đăng ký còn hiệu lực có điểm đã công bố. Mục GPA dùng các khoảng điểm hệ 4. Mục cảnh báo và rèn luyện hỗ trợ lọc theo học kỳ. Use case **Quản lý điểm học tập** thuộc cả quản trị viên và giảng viên, với phạm vi quyền khác nhau.
 
 ## 3. Mô hình dữ liệu
 
@@ -160,12 +161,19 @@ Script chạy ứng dụng bằng profile `demo`, sử dụng H2 lưu tại `bac
 
 | Vai trò | Tên đăng nhập | Mật khẩu ban đầu |
 |---|---|---|
-| Quản trị viên | `admin` | `Admin@2026Demo` |
-| Giảng viên | `gv001` | `Teacher@2026Demo` |
-| Sinh viên | `sv001` | `Student@2026Demo` |
-| Cố vấn học tập | `cv001` | `Advisor@2026Demo` |
+| Quản trị viên | `admin`, `admin02` | `Admin@2026Demo` |
+| Giảng viên | `gv001` đến `gv008` | `Teacher@2026Demo` |
+| Sinh viên | `sv001` đến `sv096` | `Student@2026Demo` |
+| Cố vấn học tập | `cv001` đến `cv004` | `Advisor@2026Demo` |
 
-Các tài khoản trên được tạo khi chức năng nạp dữ liệu mẫu bật và bảng tài khoản đang trống. Chúng không thay thế mật khẩu đã đổi và không phải thông tin đăng nhập của bản triển khai thực tế. Profile `render` tắt dữ liệu mẫu. Với cơ sở dữ liệu demo cũ đã có tài khoản, vào **Quản lý cố vấn học tập** để tạo hồ sơ và vào **Danh mục đào tạo → Lớp hành chính** để phân công.
+Khi chạy `CHAY-UNG-DUNG.cmd` lần đầu trong thư mục giải nén mới, ứng dụng tạo 96 sinh viên, 8 giảng viên, 4 cố vấn, 2 quản trị viên, 4 khoa, 8 lớp hành chính, 20 môn học, 3 học kỳ và 56 lớp học phần. Cả ba học kỳ đều có kết quả học tập đã công bố.
+
+- **`admin`** mở **Thống kê** để lọc số liệu. Học kỳ 1 năm học 2026–2027 có cả điểm đã công bố và điểm đang nhập.
+- **`gv001`** mở **Lớp phụ trách**. Lớp `JAVA-2601` có ba buổi điểm danh, còn `CSDL-2601` dùng để thử hoàn thành bảng điểm.
+- **`sv001`** có kết quả đã công bố ở ba học kỳ và GPA học kỳ 1 năm học 2026–2027 là 4,00. **`sv002`** có GPA thấp và cảnh báo học vụ ở cùng học kỳ.
+- **`cv001`** phụ trách `K18KTPM01` và `K18HTTT01`. Chọn học kỳ 1 năm học 2026–2027 để xem cảnh báo, kế hoạch ở ba trạng thái và điểm rèn luyện đã xác nhận hoặc lưu nháp.
+
+Tài khoản và dữ liệu trên dùng cho bản demo. Chương trình chỉ nạp khi bảng tài khoản còn trống. Nếu đang dùng một bản demo cũ, giải nén ZIP mới vào thư mục riêng và chạy ở đó để xem bộ dữ liệu mẫu đầy đủ. Trên Linux/macOS có thể chạy JAR với `--spring.profiles.active=demo --app.seed.extended=true --server.port=8081` từ thư mục `backend`.
 
 ### Sau khi sửa mã nguồn
 

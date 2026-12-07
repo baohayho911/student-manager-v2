@@ -1222,3 +1222,58 @@ img.brand-mark {
   width: 110px;
   font-size: 14px;
 }
+
+.report-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: 14px;
+  margin-bottom: 20px;
+}
+
+.report-filters label {
+  min-width: 0;
+}
+
+.report-filters select {
+  width: 100%;
+  min-width: 0;
+}
+
+.report-chart h2,
+.report-heading {
+  margin: 0 0 16px;
+  font-size: 17px;
+}
+
+.report-heading {
+  margin-top: 24px;
+}
+
+.report-note,
+.report-chart p {
+  color: var(--muted);
+}
+
+.report-chart ul {
+  display: grid;
+  gap: 12px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.report-chart li {
+  display: grid;
+  grid-template-columns: minmax(6.5rem, 22%) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+}
+
+.report-chart progress {
+  width: 100%;
+  accent-color: #947533;
+}
+
+.report-chart li small {
+  color: var(--muted);
+}

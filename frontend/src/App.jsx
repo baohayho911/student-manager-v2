@@ -19,6 +19,7 @@ import {
 
 import { useData, State } from "./data";
 import TranscriptLookup from "./TranscriptLookup";
+import AdminStatistics from "./AdminStatistics";
 import { Advising, StudentSupport, AttendancePage } from "./StudentSupport";
 
 const small = (label, onClick, danger = false, disabled = false) => (
@@ -1408,6 +1409,7 @@ export default function App() {
       : []),
     ...(admin
       ? [
+          ["statistics", "Thống kê", "chart"],
           ["accounts", "Quản lý tài khoản", "lock"],
           ["audit", "Nhật ký thao tác", "clock"],
         ]
@@ -1532,6 +1534,8 @@ export default function App() {
               <Transcript {...shared} />
             ) : nav === "support" ? (
               <StudentSupport {...shared} />
+            ) : admin && nav === "statistics" ? (
+              <AdminStatistics {...shared} />
             ) : nav === "accounts" ? (
               <AccountsPage {...shared} />
             ) : nav === "audit" ? (

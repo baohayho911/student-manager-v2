@@ -92,50 +92,100 @@ function PlanDetails({ path, plan, revision, onClose, onReview }) {
   );
 }
 
+const advisedClassColumns = [
+  { key: "code", label: "Mã lớp" },
+  { key: "name", label: "Tên lớp hành chính" },
+  { key: "major_name", label: "Ngành đào tạo" },
+  { key: "student_count", label: "Sĩ số" },
+];
+
 export function Advising(props) {
   const classes = useData("/advising/classes", props.revision);
-  const terms = useData("/advising/terms", props.revision);
-  const [selectedClass, setClass] = useState("");
-  const [selectedTerm, setTerm] = useState("");
-  const classId = classes.data?.some((row) => String(row.id) === selectedClass)
-    ? selectedClass
-    : classes.data?.[0]?.id;
-  const term = selectedTerm || terms.data?.[0]?.id;
+  const [selectedClassId, setSelectedClassId] = useState(null);
+  const selectedClass = classes.data?.find((row) => row.id === selectedClassId);
+
   return (
     <>
-      <PageTitle
-        title="Lớp hành chính phụ trách"
-        description="Theo dõi sinh viên, cảnh báo học vụ, kế hoạch học tập và điểm rèn luyện."
-      />
-      <State {...classes} />
-      <State {...terms} />
-      {classes.data?.length === 0 && (
-        <p className="muted">Bạn chưa được phân công lớp hành chính.</p>
+      <div hidden={Boolean(selectedClass)}>
+        <PageTitle
+          title="Lớp hành chính phụ trách"
+          description="Tra cứu các lớp được phân công và mở lớp để theo dõi sinh viên."
+        />
+        <State {...classes} />
+        {classes.data?.length === 0 && !classes.loading && !classes.error && (
+          <div className="table-card">
+            <div className="empty">
+              <h3>Bạn chưa được phân công lớp hành chính.</h3>
+            </div>
+          </div>
+        )}
+        {classes.data?.length > 0 && !classes.error && (
+          <DataTable
+            rows={classes.data}
+            columns={advisedClassColumns}
+            searchPlaceholder="Tìm mã lớp, tên lớp hoặc ngành..."
+            exportName="lop-hanh-chinh-phu-trach"
+            actions={(row) => action("Xem lớp", () => setSelectedClassId(row.id))}
+          />
+        )}
+      </div>
+      {selectedClass && (
+        <AdvisingClassDetail
+          key={selectedClass.id}
+          {...props}
+          assignedClass={selectedClass}
+          onBack={() => setSelectedClassId(null)}
+        />
       )}
-      {terms.data?.length === 0 && (
+    </>
+  );
+}
+
+function AdvisingClassDetail({ assignedClass, onBack, ...props }) {
+  const terms = useData("/advising/terms", props.revision);
+  const [selectedTerm, setTerm] = useState("");
+  const [tab, setTab] = useState("students");
+  const term = terms.data?.find((row) => String(row.id) === selectedTerm)?.id
+    ?? terms.data?.[0]?.id;
+
+  return (
+    <>
+      <button type="button" className="back-button" onClick={onBack}>
+        ← Quay lại danh sách lớp
+      </button>
+      <PageTitle
+        title={assignedClass.name}
+        description={[
+          "Mã lớp " + assignedClass.code,
+          assignedClass.major_name,
+          assignedClass.student_count + " sinh viên",
+        ].filter(Boolean).join(" · ")}
+      />
+      <State {...terms} />
+      {!terms.error && terms.data?.length === 0 && (
         <p className="muted">Hệ thống chưa có học kỳ.</p>
       )}
-      {classId && term && (
+      {!terms.error && term != null && (
         <>
           <div className="tabs">
-            <Picker
-              label="Lớp hành chính"
-              value={classId}
-              rows={classes.data}
-              onChange={setClass}
-            />
-            <Picker
-              label="Học kỳ"
-              value={term}
-              rows={terms.data}
-              onChange={setTerm}
-            />
+            <Picker label="Học kỳ" value={term} rows={terms.data} onChange={setTerm} />
           </div>
+          <Tabs
+            labels={{
+              students: "Sinh viên",
+              warnings: "Cảnh báo học vụ",
+              plans: "Duyệt kế hoạch",
+              conduct: "Điểm rèn luyện",
+            }}
+            value={tab}
+            onChange={setTab}
+          />
           <AdvisingClass
-            key={classId + ":" + term}
-            classId={classId}
-            term={term}
+            key={term}
             {...props}
+            classId={assignedClass.id}
+            term={term}
+            tab={tab}
           />
         </>
       )}
@@ -143,12 +193,11 @@ export function Advising(props) {
   );
 }
 
-function AdvisingClass({ classId, term, revision, refresh, notice }) {
+function AdvisingClass({ classId, term, tab, revision, refresh, notice }) {
   const result = useData(
     "/advising/classes/" + classId + byTerm(term),
     revision,
   );
-  const [tab, setTab] = useState("students");
   const [threshold, setThreshold] = useState("2");
   const [dialog, setDialog] = useState(null);
   const close = () => setDialog(null);
@@ -166,20 +215,11 @@ function AdvisingClass({ classId, term, revision, refresh, notice }) {
     "/advising/students/" + dialog.row.id + "/" + operation + byTerm(term);
   return (
     <>
-      <Tabs
-        labels={{
-          students: "Sinh viên",
-          warnings: "Cảnh báo học vụ",
-          plans: "Duyệt kế hoạch",
-          conduct: "Điểm rèn luyện",
-        }}
-        value={tab}
-        onChange={setTab}
-      />
       <State {...result} />
       {result.data && !result.error && tab === "students" && (
         <DataTable
           rows={result.data.students}
+          exportName="sinh-vien-lop-hanh-chinh"
           columns={[
             ...studentColumns,
             { key: "email", label: "Email" },

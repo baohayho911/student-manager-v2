@@ -16,5 +16,5 @@ echo UniDesk - Student Manager 2.0
 echo Sau khi thay Started Application, mo http://localhost:8081
 echo Giu cua so nay mo. Dung ung dung bang Ctrl+C.
 echo Du lieu duoc luu tai backend\data.
-java -jar "..\release\student-manager-2.0.0.jar" --spring.profiles.active=demo --server.port=8081
+java -jar "..\release\student-manager-2.0.0.jar" --spring.profiles.active=demo --app.seed.extended=true --server.port=8081
 pause

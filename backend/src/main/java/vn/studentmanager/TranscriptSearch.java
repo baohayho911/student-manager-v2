@@ -74,7 +74,7 @@ class TranscriptSearch {
         "total", total, "page", current, "pages", pages);
   }
 
-  private static String aggregateSql(boolean byTerm) {
+  static String aggregateSql(boolean byTerm) {
     String eligible = "SELECT e.student_id,m.credits,g.points"
         + (byTerm ? "" : ", ROW_NUMBER() OVER (PARTITION BY e.student_id,c.subject_id"
             + " ORDER BY g.total DESC,t.starts_on DESC,e.id DESC) AS attempt_rank")
