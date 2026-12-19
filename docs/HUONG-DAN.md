@@ -14,7 +14,7 @@ Bản chạy sẵn cần Java 17 trở lên. Dự án được biên dịch vớ
 
 ## 2. Chạy ngay bằng một tệp
 
-Nhấp đúp `CHAY-UNG-DUNG.cmd`. Đợi xuất hiện `Started Application`, rồi mở:
+Nhấp đúp `CHAY-UNG-DUNG.cmd`. Đợi xuất hiện `Demo ready`, rồi mở:
 
 **http://localhost:8081**
 
@@ -107,16 +107,13 @@ Set-Location D:\student-manager-v2\backend
 
 Kiểm thử dùng H2 trong bộ nhớ riêng và không đụng database đang chạy của bạn. Backend dùng Spring JDBC với câu SQL có tham số; không sử dụng JPA trong phiên bản mới này.
 
-## 6. Nhập/xuất CSV với Excel
+## 6. Nhập dữ liệu từ tệp và xuất CSV
 
-- Trang Quản lý sinh viên → Nhập CSV → Tải CSV mẫu.
-- Giữ tiêu đề cột, lưu định dạng CSV UTF-8, dấu phẩy phân cách.
-- `class_id` phải là ID lớp có thật. Xem ID bằng API `/api/admin/catalog/classes` khi đang đăng nhập ADMIN, hoặc cột ID trong trang danh mục lớp.
-- Ngày theo `yyyy-mm-dd`; giới tính MALE/FEMALE/OTHER; trạng thái STUDYING/PAUSED/LEFT/GRADUATED.
-- Mỗi lần nhập tối đa 200 dòng. Một dòng lỗi thì toàn bộ lần nhập được hoàn tác, không tạo dữ liệu dở dang.
-- Mật khẩu ban đầu dùng chung cho đợt nhập chỉ để cấp lần đầu; từng người dùng bắt buộc đổi trước khi sử dụng.
-- Nút Xuất CSV xuất các dòng khớp tìm kiếm/bộ lọc, không chỉ trang đang nhìn thấy.
-- Không hỗ trợ trực tiếp tệp `.xlsx`; hãy lưu thành CSV UTF-8 trước khi nhập.
+- Vào **Quản lý sinh viên** hoặc **Danh mục đào tạo → Lớp hành chính**, chọn **Nhập từ tệp → Tải CSV mẫu**.
+- Giữ nguyên tên cột. Hỗ trợ Excel .xlsx (trang tính đầu tiên) hoặc CSV/TXT UTF-8, phân cách bằng dấu phẩy, chấm phẩy hoặc tab. Ngày sinh nhận yyyy-MM-dd, d/M/yyyy (ngày/tháng/năm) hoặc ô ngày trong Excel. Định dạng số điện thoại là văn bản trước khi nhập Excel.
+- Dùng mã lớp hành chính hoặc mã ngành hiện có. Mẫu cũ dùng ID lớp vẫn nhập được. Để trống cột mã để hệ thống tự cấp mã từ năm nhập học.
+- Tối đa 200 dòng và 1 MB. Nếu một dòng lỗi, đợt nhập được hoàn tác. Tài khoản sinh viên mới phải đổi mật khẩu đã cấp ở lần đăng nhập đầu.
+- Nút Xuất CSV của bảng xuất các dòng khớp bộ lọc và tìm kiếm. Riêng danh sách dự thi được xuất từ thẻ **Tổng hợp chuyên cần** sau khi hoàn tất điểm danh.
 
 ## 7. Sao lưu và phục hồi
 

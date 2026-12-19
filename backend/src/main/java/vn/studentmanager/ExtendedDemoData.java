@@ -86,8 +86,9 @@ final class ExtendedDemoData {
       List<Long> subjects, long earliest, long prior, long current) {
     long major = db.insert("INSERT INTO majors(code,name,department_id) VALUES(?,?,?)",
         majorCode, majorName, department);
-    long cls = db.insert("INSERT INTO classes(code,name,major_id,advisor_id) VALUES(?,?,?,?)",
-        "K18" + majorCode + "01", "K18 " + majorName + " 01", major, advisor);
+    String classCode = index == 0 ? "K18KTPM01" : "2024DH" + majorCode + "01";
+    long cls = db.insert("INSERT INTO classes(code,name,major_id,advisor_id,admission_year,education_type)"
+        + " VALUES(?,?,?,?,2024,'DH')", classCode, majorName + " K2024 - 01", major, advisor);
     String teacherCode = code("GV", index + 1);
     long teacher = db.insert("INSERT INTO teachers(code,full_name,email,department_id,user_id)"
         + " VALUES(?,?,?,?,?)", teacherCode, LECTURERS[index], email(teacherCode), department,
@@ -104,6 +105,7 @@ final class ExtendedDemoData {
         current, teacher, "CLOSED", false, 1);
 
     var openEnrollments = new ArrayList<Long>();
+    var draftEnrollments = new ArrayList<Long>();
     for (int position = 0; position < CLASS_SIZE; position++) {
       int number = index * CLASS_SIZE + position + 1;
       String status = switch (position) {
@@ -125,7 +127,8 @@ final class ExtendedDemoData {
       enroll(student, publishedFirst, first, CURRENT_REGISTRATION);
       enroll(student, publishedSecond, second, CURRENT_REGISTRATION);
       if (position != 7) openEnrollments.add(enroll(student, open, null, CURRENT_REGISTRATION));
-      enroll(student, draft, position < 5 ? GRADES.get((position + 4) % CLASS_SIZE) : null, CURRENT_REGISTRATION);
+      draftEnrollments.add(enroll(student, draft,
+          position < 5 ? GRADES.get((position + 4) % CLASS_SIZE) : null, CURRENT_REGISTRATION));
       if (position == 7) {
         db.exec("UPDATE enrollments SET status='CANCELLED' WHERE id=?", enroll(student, open, null, CURRENT_REGISTRATION));
       }
@@ -141,11 +144,13 @@ final class ExtendedDemoData {
       if (position < 6) plan(student, current, PLAN_STATUSES[position % 3],
           List.of(publishedFirst, publishedSecond, open, draft));
     }
-    attendance(open, openEnrollments, index % 5);
+    attendance(open, openEnrollments, 1, LocalDate.of(2026, 8, 17), 13, false);
+    attendance(draft, draftEnrollments, 4, LocalDate.of(2026, 8, 19), 15, true);
   }
 
   private long student(int number, long cls, String status) {
-    String code = code("SV", number);
+    String login = code("SV", number);
+    String code = number <= 3 ? login : String.format(Locale.ROOT, "2024%06d", number);
     int index = number - 1;
     String name = switch (number) {
       case 1 -> "Nguyễn Văn An";
@@ -154,10 +159,14 @@ final class ExtendedDemoData {
       default -> FAMILY_NAMES[index / CLASS_SIZE] + (index % 2 == 0 ? " Minh " : " Thanh ")
           + GIVEN_NAMES[index % CLASS_SIZE];
     };
-    return db.insert("INSERT INTO students(code,full_name,email,birth_date,gender,class_id,status,user_id)"
-        + " VALUES(?,?,?,?,?,?,?,?)", code, name, email(code),
-        LocalDate.of(2005, index % 12 + 1, index % 24 + 1).toString(), "OTHER", cls, status,
-        account(code, "Student@2026Demo", "STUDENT"));
+    String gender = switch (index % 12) {
+      case 1, 3, 6, 8, 9, 11 -> "FEMALE";
+      default -> "MALE";
+    };
+    return db.insert("INSERT INTO students(code,full_name,email,birth_date,gender,class_id,status,user_id,admission_year)"
+        + " VALUES(?,?,?,?,?,?,?,?,2024)", code, name, email(login),
+        LocalDate.of(2006, index % 12 + 1, index % 24 + 1).toString(), gender, cls, status,
+        account(login, "Student@2026Demo", "STUDENT"));
   }
 
   private long semester(String code, String name, String start, String end) {
@@ -177,8 +186,9 @@ final class ExtendedDemoData {
         student, section, java.sql.Timestamp.valueOf(registeredAt));
     if (grade != null) {
       BigDecimal score = new BigDecimal(grade.score());
+      BigDecimal delta = new BigDecimal(enrollment % 2 == 0 ? "0.35" : "-0.25");
       db.exec("INSERT INTO scores(enrollment_id,tx1,tx2,final_score,total,letter,points) VALUES(?,?,?,?,?,?,?)",
-          enrollment, score, score, score, score, grade.letter(), grade.points());
+          enrollment, score.add(delta), score.subtract(delta), score, score, grade.letter(), grade.points());
     }
     return enrollment;
   }
@@ -201,14 +211,22 @@ final class ExtendedDemoData {
       db.exec("INSERT INTO study_plan_sections(plan_id,section_id) VALUES(?,?)", plan, section);
   }
 
-  private void attendance(long section, List<Long> enrollments, int offset) {
-    for (int week = 0; week < 3; week++) {
-      long session = db.insert("INSERT INTO attendance_sessions(section_id,session_date,slot) VALUES(?,?,1)",
-          section, LocalDate.of(2026, 11, 16).plusWeeks(week).toString());
+  private void attendance(long section, List<Long> enrollments, int slot,
+      LocalDate firstDate, int weeks, boolean complete) {
+    db.exec("UPDATE sections SET planned_periods=45 WHERE id=?", section);
+    for (int week = 0; week < weeks; week++) {
+      long session = db.insert(
+          "INSERT INTO attendance_sessions(section_id,session_date,slot,period_count) VALUES(?,?,?,3)",
+          section, firstDate.plusWeeks(week).toString(), slot);
       for (int position = 0; position < enrollments.size(); position++) {
-        String status = week == 2 ? "UNMARKED" : switch ((position + week + offset) % 8) {
+        String status;
+        if (!complete && week == weeks - 1) status = "UNMARKED";
+        else if (complete && position == 5 && week < 6) status = "ABSENT";
+        else if (complete && position == 6 && week < 5) status = "ABSENT";
+        else if (complete && (position == 5 || position == 6)) status = "PRESENT";
+        else status = switch ((position * 3 + week) % 13) {
           case 1 -> "ABSENT";
-          case 2 -> "EXCUSED";
+          case 2, 6 -> "EXCUSED";
           default -> "PRESENT";
         };
         db.exec("INSERT INTO attendance_entries(session_id,enrollment_id,status) VALUES(?,?,?)",

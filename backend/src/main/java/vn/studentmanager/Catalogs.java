@@ -1,22 +1,30 @@
 package vn.studentmanager;
 
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.time.format.ResolverStyle;
 import java.util.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 class Catalogs {
+  private static final DateTimeFormatter IMPORT_DAY_FIRST =
+      DateTimeFormatter.ofPattern("d/M/uuuu", Locale.ROOT).withResolverStyle(ResolverStyle.STRICT);
+
   final Db db;
   final Accounts accounts;
   final Audit audit;
+  final CatalogCodes codes;
   static final Set<String> KINDS =
       Set.of("departments", "majors", "classes", "students", "teachers", "advisors", "subjects", "semesters");
 
-  Catalogs(Db db, Accounts a, Audit audit) {
+  Catalogs(Db db, Accounts a, Audit audit, CatalogCodes codes) {
     this.db = db;
     this.accounts = a;
     this.audit = audit;
+    this.codes = codes;
   }
 
   String table(String kind) {
@@ -34,13 +42,28 @@ class Catalogs {
     Map<String, Object> old =
         id == null ? null : db.one("SELECT * FROM " + t + " WHERE id=? FOR UPDATE", id);
     Map<String, Object> v = new LinkedHashMap<>();
-    v.put("code", Input.code(b));
+    boolean generatedKind = kind.equals("students") || kind.equals("classes");
+    boolean manualCode = b.get("code") instanceof String code && !code.isBlank();
+    if (generatedKind && id == null) codes.lock();
+    if (!generatedKind) v.put("code", Input.code(b));
+    else if (old != null) v.put("code", old.get("code"));
+    else if (manualCode) v.put("code", Input.code(b));
     boolean profile = Set.of("students", "teachers", "advisors").contains(kind);
     v.put(profile ? "full_name" : "name", Input.text(b, profile ? "full_name" : "name", 150, true));
     switch (kind) {
       case "majors" -> v.put("department_id", ref(b, "department_id", "departments"));
       case "classes" -> {
-        v.put("major_id", ref(b, "major_id", "majors"));
+        long major = ref(b, "major_id", "majors");
+        v.put("major_id", major);
+        if (old != null && old.get("admission_year") != null)
+          Problem.require(Db.id(old.get("major_id")) == major, "Ngành đã được dùng trong mã lớp.");
+        if (old == null && (!manualCode || present(b, "admission_year"))) {
+          long year = admissionYear(b);
+          String type = Input.option(b, "education_type", "DH", "CD", "LT", "VB2");
+          v.put("admission_year", year);
+          v.put("education_type", type);
+          if (!manualCode) v.put("code", codes.administrativeClass(year, type, major));
+        }
         if (id == null || b.containsKey("advisor_id"))
           v.put("advisor_id", b.get("advisor_id") == null || "".equals(b.get("advisor_id"))
               ? null : ref(b, "advisor_id", "advisors"));
@@ -67,7 +90,13 @@ class Catalogs {
         v.put("ends_on", end);
       }
       case "students" -> {
-        v.put("class_id", ref(b, "class_id", "classes"));
+        long classId = ref(b, "class_id", "classes");
+        v.put("class_id", classId);
+        if (old == null && (!manualCode || present(b, "admission_year"))) {
+          long year = admissionYear(b);
+          v.put("admission_year", year);
+          if (!manualCode) v.put("code", codes.student(year));
+        }
         v.put("status", Input.option(b, "status", "STUDYING", "PAUSED", "LEFT", "GRADUATED"));
         v.put("gender", Input.option(b, "gender", "MALE", "FEMALE", "OTHER"));
         String birth = Input.date(b, "birth_date", false);
@@ -118,25 +147,63 @@ class Catalogs {
     return id;
   }
 
+  private boolean present(Map<String, Object> row, String field) {
+    return row.get(field) != null && !row.get(field).toString().isBlank();
+  }
+
+  private long admissionYear(Map<String, Object> row) {
+    return Input.number(row, "admission_year", 1900, LocalDate.now().getYear() + 1);
+  }
+
   @Transactional
-  public void importStudents(Map<String, Object> body) {
+  public void importRows(String kind, Map<String, Object> body) {
+    boolean students = kind.equals("students");
     Object source = body.get("rows");
     Problem.require(source instanceof List<?>, "Danh sách nhập không hợp lệ.");
     var rows = (List<?>) source;
-    Problem.require(!rows.isEmpty() && rows.size() <= 200, "Nhập từ 1 đến 200 sinh viên mỗi lần.");
-    String password = Input.password(body, "initialPassword");
+    Problem.require(!rows.isEmpty() && rows.size() <= 200, "Nhập từ 1 đến 200 dòng mỗi lần.");
+    String password = students ? Input.password(body, "initialPassword") : null;
     for (int i = 0; i < rows.size(); i++) {
-      Problem.require(rows.get(i) instanceof Map<?, ?>, "Dòng dữ liệu không hợp lệ.");
-      Map<String, Object> b = new LinkedHashMap<>();
-      ((Map<?, ?>) rows.get(i)).forEach((k, v) -> b.put(String.valueOf(k), v));
-      b.put("initialPassword", password);
       try {
-        save("students", null, b);
+        Problem.require(rows.get(i) instanceof Map<?, ?>, "Dòng dữ liệu không hợp lệ.");
+        Map<String, Object> row = new LinkedHashMap<>();
+        ((Map<?, ?>) rows.get(i)).forEach((k, v) -> row.put(String.valueOf(k), v));
+        if (students) {
+          row.put("initialPassword", password);
+          if (present(row, "birth_date")) row.put("birth_date", importBirthDate(row));
+          if (present(row, "class_code"))
+            row.put("class_id", idByCode(row, "class_code", "classes"));
+        } else {
+          if (present(row, "major_code"))
+            row.put("major_id", idByCode(row, "major_code", "majors"));
+          if (present(row, "advisor_code"))
+            row.put("advisor_id", idByCode(row, "advisor_code", "advisors"));
+        }
+        save(kind, null, row);
+      } catch (org.springframework.dao.DataIntegrityViolationException e) {
+        throw new Problem(409, "Dòng " + (i + 2) + ": mã hoặc dữ liệu liên kết bị trùng hoặc không hợp lệ.");
       } catch (Problem e) {
         throw new Problem(e.status, "Dòng " + (i + 2) + ": " + e.getMessage());
       }
     }
-    audit.log("IMPORT_STUDENTS", "Nhập " + rows.size() + " sinh viên");
+    audit.log("IMPORT_" + kind.toUpperCase(Locale.ROOT), "Nhập " + rows.size() + " dòng");
+  }
+
+  private String importBirthDate(Map<String, Object> row) {
+    String value = Input.text(row, "birth_date", 10, true);
+    try {
+      if (value.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}")) return LocalDate.parse(value).toString();
+      if (value.matches("[0-9]{1,2}/[0-9]{1,2}/[0-9]{4}"))
+        return LocalDate.parse(value, IMPORT_DAY_FIRST).toString();
+    } catch (DateTimeParseException e) {
+      throw new Problem(400, "Ngày sinh không hợp lệ: " + value + ".");
+    }
+    throw new Problem(400, "Ngày sinh phải theo mẫu yyyy-MM-dd hoặc ngày/tháng/năm (d/M/yyyy).");
+  }
+
+  private Object idByCode(Map<String, Object> row, String field, String table) {
+    String code = Input.text(row, field, 30, true).toUpperCase(Locale.ROOT);
+    return db.one("SELECT id FROM " + table + " WHERE code=?", code).get("id");
   }
 
   long ref(Map<String, Object> b, String field, String t) {

@@ -19,7 +19,8 @@ import org.springframework.test.web.servlet.MockMvc;
 @SpringBootTest(
     properties = {
       "spring.datasource.url=jdbc:h2:mem:tests;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1",
-      "app.seed=true"
+      "app.seed=true",
+      "app.seed.extended=false"
     })
 @AutoConfigureMockMvc
 class ApplicationTest {
@@ -285,7 +286,7 @@ class ApplicationTest {
     assertThrows(
         Exception.class,
         () ->
-            catalogs.importStudents(
+            catalogs.importRows("students",
                 Map.of(
                     "rows",
                     List.of(student("IMPORTED"), student("SV001")),
@@ -435,7 +436,7 @@ class ApplicationTest {
     String path = "/api/attendance/sections/" + section;
     mvc.perform(get(path).session(advisor)).andExpect(status().isForbidden());
     mvc.perform(post(path).session(teacher).with(csrf()).contentType("application/json")
-            .content("{\"session_date\":\"2026-12-07\",\"slot\":1}"))
+            .content("{\"session_date\":\"2026-12-07\",\"slot\":1,\"period_count\":2}"))
         .andExpect(status().isOk());
     long session = Db.id(db.one("SELECT id FROM attendance_sessions").get("id"));
     long enrollment = Db.id(db.one("SELECT enrollment_id FROM attendance_entries").get("enrollment_id"));

@@ -72,7 +72,12 @@ class Api {
 
   @PostMapping("/admin/import/students")
   void importStudents(@RequestBody Map<String, Object> b) {
-    catalogs.importStudents(b);
+    catalogs.importRows("students", b);
+  }
+
+  @PostMapping("/admin/import/classes")
+  void importClasses(@RequestBody Map<String, Object> b) {
+    catalogs.importRows("classes", b);
   }
 
   @GetMapping("/admin/accounts")

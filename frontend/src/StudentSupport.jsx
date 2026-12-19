@@ -3,6 +3,7 @@ import { api } from "./api";
 import { labels } from "./config";
 import { Badge, DataTable, Editor, Modal, PageTitle } from "./components";
 import { State, useData } from "./data";
+import AttendanceSummary from "./AttendanceSummary";
 
 const studentColumns = [
   { key: "code", label: "Mã sinh viên" },
@@ -513,6 +514,10 @@ export function AttendancePage({ section, revision, refresh, notice, onBack }) {
   const result = useData("/attendance/sections/" + section.id, revision);
   const [creating, setCreating] = useState(false);
   const [session, setSession] = useState(null);
+  const [periods, setPeriods] = useState(null);
+  const [tab, setTab] = useState("sessions");
+  const periodField = { name: "period_count", label: "Số tiết của buổi", type: "number",
+    min: 1, max: 20, required: true };
   return (
     <>
       <PageTitle
@@ -522,8 +527,12 @@ export function AttendancePage({ section, revision, refresh, notice, onBack }) {
         <button className="secondary" onClick={onBack}>
           Về lớp phụ trách
         </button>
-        <button onClick={() => setCreating(true)}>+ Tạo buổi học</button>
+        {tab === "sessions" && <button onClick={() => setCreating(true)}>+ Tạo buổi học</button>}
       </PageTitle>
+      <Tabs labels={{ sessions: "Buổi điểm danh", summary: "Tổng hợp chuyên cần" }} value={tab} onChange={setTab} />
+      {tab === "summary" ? (
+        <AttendanceSummary section={section} revision={revision} refresh={refresh} notice={notice} />
+      ) : <>
       <State {...result} />
       {result.data && !result.error && (
         <DataTable
@@ -531,11 +540,15 @@ export function AttendancePage({ section, revision, refresh, notice, onBack }) {
           columns={[
             { key: "session_date", label: "Ngày học" },
             { key: "slot", label: "Tiết bắt đầu" },
+            { key: "period_count", label: "Số tiết" },
             { key: "student_count", label: "Sĩ số" },
             { key: "present_count", label: "Có mặt" },
             { key: "unmarked_count", label: "Chưa điểm danh" },
           ]}
-          actions={(row) => action("Điểm danh", () => setSession(row))}
+          actions={(row) => <>
+            {action("Điểm danh", () => setSession(row))}
+            {action("Sửa số tiết", () => setPeriods(row))}
+          </>}
         />
       )}
       {creating && (
@@ -557,6 +570,7 @@ export function AttendancePage({ section, revision, refresh, notice, onBack }) {
               default: 1,
               required: true,
             },
+            { ...periodField, default: 1 },
           ]}
           onClose={() => setCreating(false)}
           onSave={async (body) => {
@@ -570,6 +584,14 @@ export function AttendancePage({ section, revision, refresh, notice, onBack }) {
           }}
         />
       )}
+      {periods && <Editor title="Cập nhật số tiết" initial={periods} fields={[periodField]}
+        onClose={() => setPeriods(null)}
+        onSave={async (body) => {
+          await api("/attendance/sessions/" + periods.id + "/periods", "PUT", body);
+          refresh();
+          notice("Đã cập nhật số tiết.");
+        }} />}
+      </>}
       {session && (
         <AttendanceSession
           key={session.id}

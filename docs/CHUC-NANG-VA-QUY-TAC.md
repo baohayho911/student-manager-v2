@@ -22,8 +22,8 @@ Quyền được kiểm tra ở backend. Giấu nút ở giao diện không ph�
 - Phân công cố vấn tại danh mục lớp hành chính. Cố vấn chỉ có quyền với lớp và sinh viên đang được phân công.
 - Kế hoạch lấy các lớp học phần đã đăng ký tại lúc gửi. Mỗi sinh viên có một kế hoạch mỗi học kỳ và có thể gửi lại sau khi cố vấn yêu cầu chỉnh sửa.
 - Cảnh báo được gửi trong hệ thống khi GPA đã công bố thấp hơn ngưỡng đã nhập. Điểm rèn luyện dùng thang 100 và hiện sau khi cố vấn xác nhận.
-- Điểm danh theo ngày và tiết bắt đầu trong học kỳ. Danh sách lấy từ sinh viên đang đăng ký khi tạo buổi học.
-- Tên đăng nhập lấy từ mã hồ sơ chuyển chữ thường. Sửa mã hồ sơ sau này không tự đổi tên đăng nhập đã cấp.
+- Điểm danh theo ngày, tiết bắt đầu và số tiết của buổi. Danh sách lấy từ sinh viên đang đăng ký khi tạo buổi học. Giảng viên thiết lập tổng số tiết theo kế hoạch và chính sách nghỉ có phép để xét ngưỡng vắng quá 1/3. Danh sách dự thi chỉ xuất khi lớp đã đóng đăng ký và dữ liệu chuyên cần đã đầy đủ.
+- Tên đăng nhập lấy từ mã hồ sơ chuyển chữ thường. Hệ thống sinh mã sinh viên và lớp hành chính mới theo năm nhập học. Mã sinh viên, mã lớp hành chính và tài khoản đã cấp được giữ khi sửa hồ sơ.
 - Quản lý tài khoản: cấp lại cho hồ sơ chưa có tài khoản, reset mật khẩu, khóa/mở khóa, xóa riêng tài khoản.
 - Khóa/xóa/reset/đổi mật khẩu làm phiên cũ mất quyền ở yêu cầu API kế tiếp; không giả định rằng đóng giao diện trên máy người dùng có thể xóa dữ liệu họ đã xem.
 - Tài khoản mới/reset bắt buộc đổi mật khẩu; người dùng được tự đổi mật khẩu sau khi xác minh mật khẩu hiện tại.
@@ -39,7 +39,7 @@ Quyền được kiểm tra ở backend. Giấu nút ở giao diện không ph�
 - Sửa điểm đã có bắt buộc lý do. Nhật ký ghi người sửa, thời điểm, điểm cũ/mới.
 - Sinh viên chỉ thấy điểm sau khi chốt; mở lại thì tạm ẩn điểm khỏi bảng điểm và GPA đến lần chốt tiếp theo.
 - Tổng quan theo vai trò, lọc danh sách lớp theo học kỳ, tìm kiếm/sắp xếp/phân trang phía trình duyệt.
-- Nhập sinh viên CSV trong giao dịch, xuất CSV cho các bảng.
+- Nhập sinh viên và lớp hành chính từ XLSX, CSV hoặc TXT trong giao dịch. Xuất CSV cho các bảng.
 - Nhật ký 500 thao tác gần nhất; quy trình sao lưu/khôi phục bằng tệp H2 hoặc MySQL Workbench.
 
 ## Quy tắc xóa
@@ -76,7 +76,7 @@ GPA = tổng (điểm hệ 4 × tín chỉ) / tổng tín chỉ được tính; 
 - Chưa xử lý điểm liệt, vắng thi, miễn học, học phần không tính GPA và quy tắc riêng từng trường.
 - Chưa có tài liệu học phần, học phí, thanh toán, thông báo email, phúc khảo hoặc xét tốt nghiệp tự động.
 - Chưa có quên mật khẩu qua email; người dùng liên hệ ADMIN.
-- CSV tương thích Excel; không đọc trực tiếp XLSX.
+- Khi nhập XLSX, hệ thống chỉ đọc trang tính đầu tiên.
 - Các bảng tải dữ liệu để tìm kiếm/phân trang ở client; phù hợp dữ liệu đồ án, chưa tối ưu cho hàng trăm nghìn hồ sơ.
 - Dùng Spring JDBC, không phải JPA. React JavaScript/CSS, không bắt buộc TypeScript/Tailwind/JWT như PDF mẫu.
 - H2 là chế độ chạy nhanh. Có migration/cấu hình MySQL, nhưng chưa kiểm thử trên MySQL thật trong môi trường xây dựng này.

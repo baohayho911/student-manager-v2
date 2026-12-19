@@ -76,6 +76,23 @@ class StudentSupportApi {
     return Map.of("id", attendance.create(user, id, body));
   }
 
+  @GetMapping("/attendance/sections/{id}/summary")
+  Object attendanceSummary(@AuthenticationPrincipal LoginUser user, @PathVariable long id) {
+    return attendance.summary(user, id);
+  }
+
+  @PutMapping("/attendance/sections/{id}/policy")
+  void attendancePolicy(@AuthenticationPrincipal LoginUser user, @PathVariable long id,
+      @RequestBody Map<String, Object> body) {
+    attendance.savePolicy(user, id, body);
+  }
+
+  @PutMapping("/attendance/sessions/{id}/periods")
+  void attendancePeriods(@AuthenticationPrincipal LoginUser user, @PathVariable long id,
+      @RequestBody Map<String, Object> body) {
+    attendance.updatePeriods(user, id, body);
+  }
+
   @GetMapping("/attendance/sessions/{id}")
   Object entries(@AuthenticationPrincipal LoginUser user, @PathVariable long id) {
     return attendance.entries(user, id);

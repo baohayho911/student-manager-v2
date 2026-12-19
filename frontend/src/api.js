@@ -87,7 +87,7 @@ export function exportCsv(name, columns, rows) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
-export function parseCsv(text) {
+export function parseCsv(text, delimiter = ",") {
   const rows = [];
   let row = [],
     cell = "",
@@ -100,7 +100,7 @@ export function parseCsv(text) {
         cell += '"';
         i++;
       } else quoted = !quoted;
-    } else if (c === "," && !quoted) {
+    } else if (c === delimiter && !quoted) {
       row.push(cell);
       cell = "";
     } else if ((c === "\n" || c === "\r") && !quoted) {
@@ -114,14 +114,19 @@ export function parseCsv(text) {
   if (quoted) throw new Error("CSV có dấu ngoặc kép chưa đóng.");
   row.push(cell);
   if (row.some((v) => v.trim())) rows.push(row);
+  return tabularRows(rows, "CSV/TXT");
+}
+
+export function tabularRows(rows, format) {
   if (rows.length < 2)
-    throw new Error("CSV cần một dòng tiêu đề và ít nhất một dòng dữ liệu.");
-  const headers = rows.shift().map((s) => s.trim());
-  if (new Set(headers).size !== headers.length)
-    throw new Error("CSV bị trùng tên cột.");
-  return rows.map((r, i) => {
-    if (r.length !== headers.length)
-      throw new Error("Số cột không đúng ở dòng " + (i + 2));
-    return Object.fromEntries(headers.map((h, j) => [h, r[j].trim()]));
+    throw new Error(format + " cần một dòng tiêu đề và ít nhất một dòng dữ liệu.");
+  const headers = rows[0].map((s) => s.trim());
+  if (headers.some((header) => !header) || new Set(headers).size !== headers.length)
+    throw new Error("Có tên cột trống hoặc bị trùng.");
+  return rows.slice(1).flatMap((row, i) => {
+    if (row.length > headers.length && row.slice(headers.length).some(Boolean))
+      throw new Error("Thừa cột ở dòng " + (i + 2) + ".");
+    if (!row.some((value) => value.trim())) return [];
+    return [Object.fromEntries(headers.map((header, j) => [header, (row[j] ?? "").trim()]))];
   });
 }

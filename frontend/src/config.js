@@ -46,6 +46,9 @@ const options = (name, label, values) =>
   f(name, label, {
     options: values.map((value) => ({ value, label: labels[value] })),
   });
+const admissionYear = f("admission_year", "Năm nhập học", {
+  type: "number", min: 1900, max: new Date().getFullYear() + 1, default: new Date().getFullYear(),
+});
 export const catalogs = {
   students: {
     title: "Quản lý sinh viên",
@@ -53,6 +56,7 @@ export const catalogs = {
     description: "Hồ sơ, lớp hành chính và trạng thái học tập.",
     fields: [
       code,
+      admissionYear,
       full,
       email,
       phone,
@@ -111,7 +115,13 @@ export const catalogs = {
     single: "lớp hành chính",
     description: "Lớp sinh hoạt của sinh viên theo ngành.",
     fields: [
-      code, name, select("major_id", "Ngành", "majors"),
+      code, name, admissionYear, select("major_id", "Ngành", "majors"),
+      f("education_type", "Hệ đào tạo", { default: "DH", options: [
+        { value: "DH", label: "Đại học (DH)" },
+        { value: "CD", label: "Cao đẳng (CD)" },
+        { value: "LT", label: "Liên thông (LT)" },
+        { value: "VB2", label: "Văn bằng 2 (VB2)" },
+      ] }),
       f("advisor_id", "Cố vấn phụ trách", { source: "advisors", required: false }),
     ],
     columns: ["code", "name", "major_id", "advisor_id"],

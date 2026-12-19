@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { api, token, login, logout, parseCsv, exportCsv } from "./api";
+import { api, token, login, logout, exportCsv } from "./api";
 import {
   catalogs,
   sectionFields,
@@ -18,6 +18,7 @@ import {
 } from "./components";
 
 import { useData, State } from "./data";
+import CatalogImport from "./CatalogImport";
 import TranscriptLookup from "./TranscriptLookup";
 import AdminStatistics from "./AdminStatistics";
 import { Advising, StudentSupport, AttendancePage } from "./StudentSupport";
@@ -145,6 +146,7 @@ function Catalog({ kind, lookups, refresh, notice }) {
   );
   const save = async (body) => {
     let b = { ...body };
+    if (kind === "classes" && editor.admission_year) b.major_id = editor.major_id;
     if (profile && !editor.id) {
       validatePassword(b, "initialPassword");
     }
@@ -164,7 +166,10 @@ function Catalog({ kind, lookups, refresh, notice }) {
               : "."),
     );
   };
-  let fields = config.fields;
+  const automatic = kind === "students" || kind === "classes";
+  let fields = automatic ? config.fields.filter((f) =>
+    f.name !== "code" && (!editor?.id || !["admission_year", "education_type"].includes(f.name)) &&
+    !(kind === "classes" && editor?.admission_year && f.name === "major_id")) : config.fields;
   if (profile && editor && !editor.id)
     fields = [
       ...fields,
@@ -177,9 +182,9 @@ function Catalog({ kind, lookups, refresh, notice }) {
   return (
     <>
       <PageTitle title={config.title} description={config.description}>
-        {kind === "students" && (
+        {automatic && (
           <button className="secondary" onClick={() => setImporting(true)}>
-            ↑ Nhập CSV
+            ↑ Nhập từ tệp
           </button>
         )}
         <button onClick={() => setEditor({})}>+ Thêm {config.single}</button>
@@ -224,7 +229,11 @@ function Catalog({ kind, lookups, refresh, notice }) {
           onClose={() => setEditor(null)}
           onSave={save}
           description={
-            profile
+            automatic && editor.id
+              ? "Mã hiện tại: " + editor.code
+              : automatic
+                ? "Hệ thống tự sinh mã khi lưu." + (profile ? " Mã sinh viên là tên đăng nhập." : "")
+              : profile
               ? editor.id
                 ? "Sửa hồ sơ không thay tên đăng nhập và mật khẩu."
                 : "Tên đăng nhập lấy từ mã chuyển thành chữ thường. Tài khoản được tạo cùng hồ sơ."
@@ -251,146 +260,15 @@ function Catalog({ kind, lookups, refresh, notice }) {
         />
       )}
       {importing && (
-        <ImportStudents
+        <CatalogImport
+          kind={kind}
+          lookups={lookups}
           onClose={() => setImporting(false)}
           refresh={refresh}
           notice={notice}
         />
       )}
     </>
-  );
-}
-
-function ImportStudents({ onClose, refresh, notice }) {
-  const [rows, setRows] = useState([]),
-    [error, setError] = useState(""),
-    [password, setPassword] = useState(""),
-    [busy, setBusy] = useState(false);
-  async function read(file) {
-    try {
-      if (!file) return;
-      if (file.size > 1024 * 1024) throw new Error("Tệp tối đa 1 MB.");
-      const r = parseCsv(await file.text());
-      if (r.length > 200) throw new Error("Mỗi lần nhập tối đa 200 sinh viên.");
-      setRows(r);
-      setError("");
-    } catch (e) {
-      setError(e.message);
-      setRows([]);
-    }
-  }
-  async function submit(e) {
-    e.preventDefault();
-    setBusy(true);
-    setError("");
-    try {
-      validatePassword({ newPassword: password, confirmPassword: password });
-      await api("/admin/import/students", "POST", {
-        rows,
-        initialPassword: password,
-      });
-      refresh();
-      notice("Đã nhập " + rows.length + " sinh viên và tạo tài khoản.");
-      onClose();
-    } catch (e) {
-      setError(e.message);
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <Modal
-      title="Nhập danh sách sinh viên"
-      description="CSV UTF-8, dấu phẩy phân cách. Dữ liệu được kiểm tra và nhập trong một giao dịch; nếu một dòng lỗi, toàn bộ lần nhập được hoàn tác."
-      onClose={onClose}
-      busy={busy}
-    >
-      <button
-        className="secondary"
-        onClick={() =>
-          exportCsv(
-            "mau-sinh-vien",
-            [
-              ...[
-                "code",
-                "full_name",
-                "class_id",
-                "email",
-                "phone",
-                "birth_date",
-                "gender",
-                "status",
-              ].map((key) => ({ key, label: key })),
-            ],
-            [
-              {
-                code: "SV100",
-                full_name: "Sinh viên mẫu",
-                class_id: 1,
-                email: "demo@example.com",
-                phone: "0901234567",
-                birth_date: "2005-01-01",
-                gender: "MALE",
-                status: "STUDYING",
-              },
-            ],
-          )
-        }
-      >
-        ↓ Tải CSV mẫu
-      </button>
-      <p className="muted">
-        class_id là ID lớp trong dữ liệu; ngày sinh yyyy-mm-dd. Mẫu dùng lớp ID
-        1; hãy thay bằng ID thực tế. Giới tính MALE/FEMALE/OTHER; trạng thái
-        STUDYING/PAUSED/LEFT/GRADUATED.
-      </p>
-      <form onSubmit={submit}>
-        <label>
-          Chọn tệp CSV
-          <input
-            type="file"
-            accept=".csv"
-            disabled={busy}
-            onChange={(e) => read(e.target.files[0])}
-          />
-        </label>
-        <p>
-          Đã đọc <strong>{rows.length}</strong> dòng.{" "}
-          {rows
-            .slice(0, 3)
-            .map((r) => r.code)
-            .join(", ")}
-        </p>
-        <label>
-          Mật khẩu ban đầu cho các tài khoản
-          <input
-            type="password"
-            required
-            minLength={12}
-            maxLength={72}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-        </label>
-        <p className="muted">
-          Tất cả tài khoản mới bắt buộc đổi mật khẩu ở lần đăng nhập đầu.
-        </p>
-        {error && <div className="alert error">{error}</div>}
-        <div className="modal-footer">
-          <button
-            type="button"
-            className="secondary"
-            disabled={busy}
-            onClick={onClose}
-          >
-            Hủy
-          </button>
-          <button disabled={busy || !rows.length}>
-            {busy ? "Đang nhập…" : "Nhập " + rows.length + " sinh viên"}
-          </button>
-        </div>
-      </form>
-    </Modal>
   );
 }
 
